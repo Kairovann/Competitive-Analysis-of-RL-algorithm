@@ -24,13 +24,13 @@ Four 2D games written from scratch, each playable by a human and each available 
 - Training stability
 - Sample efficiency
 
-> **Status:** the games, environments, Python wrapper and hand-coded baselines are in place. Algorithm training and analysis are not implemented yet.
+> **Status:** the games, environments, Python wrapper and hand-coded baselines are in place. PPO training on `track` is working; TD3, SAC and the comparative analysis are pending.
 
 ```mermaid
 flowchart LR
     A[C++ headless environments] -->|pybind11| B[rlenv module]
     B --> C[Gymnasium wrapper]
-    C --> D[PPO / TD3 / SAC<br/>planned]
+    C --> D[PPO working<br/>TD3 and SAC planned]
     A -. same rules .- E[raylib arcade app]
 ```
 
@@ -67,7 +67,7 @@ The `track` environment includes **25 tracks**.
 ```bash
 git clone https://github.com/Kairovann/Competitive-Analysis-of-RL-algorithm.git
 cd Competitive-Analysis-of-RL-algorithm
-pip install numpy gymnasium pybind11
+pip install numpy gymnasium pybind11 stable-baselines3 matplotlib
 ```
 
 Build the arcade app and the Python module:
@@ -102,6 +102,12 @@ for _ in range(1000):
 ```
 
 If the module is not found, set `RLENV_PATH` to the folder containing `rlenv*.so`.
+
+### Train PPO
+
+```bash
+python python/train_ppo.py --steps 600000 --seed 0
+```
 
 ### Tests
 
@@ -147,7 +153,8 @@ cmake --build build --target EnvBench && ./build/EnvBench
 - [x] Four playable games
 - [x] Headless environments with seeded resets
 - [x] Gymnasium wrapper and baseline controllers
-- [ ] PPO, TD3 and SAC training with Stable-Baselines3
+- [x] PPO training on `track`
+- [ ] TD3 and SAC training
 - [ ] Evaluation across environment variations
 - [ ] Plots and comparative report
 

@@ -40,7 +40,7 @@ set(ENGINE_SRC
 
 # Main app: menu + 4 games. Entry point lives one level up: raylib_engine/main.cpp
 add_executable(Arcade
-    ../main.cpp
+    main.cpp
     games/Menu.cpp
     games/FlappyGame.cpp
     games/PlatformerGame.cpp
