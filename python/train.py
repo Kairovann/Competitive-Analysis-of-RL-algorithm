@@ -1,4 +1,4 @@
-"""Train PPO or SAC on the track environment with one shared evaluation.
+"""Train PPO, SAC or TD3 on the track environment with one shared evaluation.
     python python/train.py --algo sac --steps 100000 --seed 0
 Run again with a larger --steps to continue from the last checkpoint.
 Writes results/<algo>_track<N>_seed<S>/ : metrics.csv, model.zip, curve.png
@@ -11,13 +11,14 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from stable_baselines3 import PPO, SAC
+from stable_baselines3 import PPO, SAC, TD3
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.env_util import make_vec_env
+from stable_baselines3.common.noise import NormalActionNoise
 
 from gym_wrapper import ArcadeEnv
 
-ALGOS = {"ppo": PPO, "sac": SAC}
+ALGOS = {"ppo": PPO, "sac": SAC, "td3": TD3}
 FIELDS = ["steps", "return", "success_rate", "lap_time_s"]
 
 
@@ -97,7 +98,10 @@ def main():
         if os.path.exists(buffer):
             model.load_replay_buffer(buffer)
     else:
-        extra = {"buffer_size": 300_000} if a.algo == "sac" else {}
+        extra = {} if a.algo == "ppo" else {"buffer_size": 300_000}
+        if a.algo == "td3":
+            # TD3's policy is deterministic: without added noise it barely explores
+            extra["action_noise"] = NormalActionNoise(np.zeros(2), 0.1 * np.ones(2))
         model = ALGOS[a.algo]("MlpPolicy", env, seed=a.seed, device=a.device, **extra)
         with open(os.path.join(out, "metrics.csv"), "w", newline="") as f:
             csv.writer(f).writerow(FIELDS)
