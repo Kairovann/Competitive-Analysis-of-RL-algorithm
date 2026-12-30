@@ -1,7 +1,7 @@
 """Train PPO, SAC or TD3 on the track environment with one shared evaluation.
     python python/train.py --algo sac --steps 100000 --seed 0
 Run again with a larger --steps to continue from the last checkpoint.
-Writes results/<algo>_track<N>_seed<S>/ : metrics.csv, model.zip, curve.png
+Writes results/<algo>_<variant>_seed<S>/ : metrics.csv, model.zip, curve.png
 """
 import argparse
 import csv
@@ -19,12 +19,19 @@ from stable_baselines3.common.noise import NormalActionNoise
 from gym_wrapper import ArcadeEnv
 
 ALGOS = {"ppo": PPO, "sac": SAC, "td3": TD3}
+# one change from the baseline per variant
+VARIANTS = {
+    "baseline":    {"track_index": 3},
+    "sharp":       {"track_index": 6},                        # Narrow serpentine
+    "disturbance": {"track_index": 3, "disturbance": 3.0},    # random heading kicks
+    "partial":     {"track_index": 3, "hide_speed": True},    # agent cannot see its speed
+}
 FIELDS = ["steps", "return", "success_rate", "lap_time_s"]
 
 
-def evaluate(model, track, episodes=10):
+def evaluate(model, settings, episodes=10):
     """Same 10 seeded random starts for every algorithm. 60 environment steps = 1 s."""
-    env = ArcadeEnv("track", track_index=track, random_start=True)
+    env = ArcadeEnv("track", random_start=True, **settings)
     returns, laps = [], []
     for seed in range(episodes):
         obs, _ = env.reset(seed=seed)
@@ -41,9 +48,9 @@ def evaluate(model, track, episodes=10):
 
 
 class Checkpoint(BaseCallback):
-    def __init__(self, out, track, every=5_000):
+    def __init__(self, out, settings, every=5_000):
         super().__init__()
-        self.out, self.track, self.every = out, track, every
+        self.out, self.settings, self.every = out, settings, every
         self.next = every
 
     def _on_training_start(self):
@@ -51,7 +58,7 @@ class Checkpoint(BaseCallback):
 
     def _on_step(self):
         if self.num_timesteps >= self.next:
-            row = [self.num_timesteps] + evaluate(self.model, self.track)
+            row = [self.num_timesteps] + evaluate(self.model, self.settings)
             with open(os.path.join(self.out, "metrics.csv"), "a", newline="") as f:
                 csv.writer(f).writerow(row)
             print("steps %d  return %.1f  success %.0f%%  lap %.1f s" % (row[0], row[1], 100 * row[2], row[3]), flush=True)
@@ -82,14 +89,14 @@ def main():
     p.add_argument("--algo", choices=ALGOS, required=True)
     p.add_argument("--steps", type=int, default=100_000, help="total steps to reach")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--track", type=int, default=3)
+    p.add_argument("--variant", choices=VARIANTS, default="baseline")
     p.add_argument("--device", default="cpu")
     a = p.parse_args()
 
-    out = os.path.join("results", f"{a.algo}_track{a.track}_seed{a.seed}")
+    out = os.path.join("results", f"{a.algo}_{a.variant}_seed{a.seed}")
     os.makedirs(out, exist_ok=True)
     env = make_vec_env(ArcadeEnv, n_envs=8 if a.algo == "ppo" else 1, seed=a.seed,
-                       env_kwargs={"game": "track", "track_index": a.track})
+                       env_kwargs={"game": "track", **VARIANTS[a.variant]})
     path = os.path.join(out, "model.zip")
     resume = os.path.exists(path)
     if resume:
@@ -108,8 +115,8 @@ def main():
 
     remaining = a.steps - model.num_timesteps
     if remaining > 0:
-        model.learn(remaining, callback=Checkpoint(out, a.track), reset_num_timesteps=not resume)
-    plot(out, f"{a.algo.upper()}, track {a.track}, seed {a.seed}")
+        model.learn(remaining, callback=Checkpoint(out, VARIANTS[a.variant]), reset_num_timesteps=not resume)
+    plot(out, f"{a.algo.upper()}, {a.variant}, seed {a.seed}")
 
 
 if __name__ == "__main__":
